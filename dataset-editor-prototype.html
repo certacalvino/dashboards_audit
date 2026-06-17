@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Certa · Dataset Editor Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F5F5F5; --sf:#FFFFFF; --bdr:#E0E0E0; --tx:#333333;
+  --mu:#999999; --hd:#1A1A1A; --fl:#E0E0E0; --sel:#EFEFEF;
+  --ac:#1B4FD8;
+  --t-title:14px; --t-head:12px; --t-body:11px; --t-label:10px;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+html,body{height:100%;}
+body{
+  font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+  background:var(--bg); color:var(--tx);
+  font-size:var(--t-body); line-height:1.4;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ---------- App shell ---------- */
+.app{display:flex; flex-direction:column; height:100vh; background:var(--sf);}
+
+/* Top bar */
+.topbar{
+  height:48px; min-height:48px; display:flex; align-items:center;
+  justify-content:space-between; padding:0 32px;
+  border-bottom:1px solid var(--bdr); background:var(--sf);
+}
+.crumb{font-size:var(--t-head); color:var(--mu);}
+.crumb b{color:var(--hd); font-weight:500;}
+.topbar-actions{display:flex; align-items:center; gap:8px;}
+
+/* Section tabs */
+.tabs{
+  height:40px; min-height:40px; display:flex; align-items:stretch;
+  padding:0 32px; border-bottom:1px solid var(--bdr); background:var(--sf);
+}
+.tab{
+  display:flex; align-items:center; gap:6px;
+  padding:0 16px; font-size:var(--t-head); color:var(--mu);
+  background:none; border:none; cursor:pointer; font-family:inherit;
+  border-bottom:2px solid transparent; height:100%;
+}
+.tab.inactive{cursor:pointer;}
+.tab.disabled{cursor:default; opacity:.55;}
+.tab.completed{color:var(--tx);}
+.tab.active{color:var(--hd); font-weight:500; border-bottom:2px solid var(--hd);}
+.tab .dot{width:6px; height:6px; border-radius:50%; background:var(--tx); display:inline-block;}
+
+/* Content */
+.content-wrap{flex:1; position:relative; overflow:hidden; background:var(--sf);}
+.content{
+  position:absolute; inset:0; overflow:auto;
+  padding:24px 32px 64px 32px;
+}
+.screen{display:none;}
+.screen.on{display:block;}
+
+/* shared content header */
+.chead{display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:18px;}
+.stitle{font-size:var(--t-title); color:var(--hd); font-weight:500;}
+.desc{font-size:var(--t-body); color:var(--mu); margin-top:4px; max-width:560px;}
+.label{
+  font-size:var(--t-label); color:var(--mu); text-transform:uppercase;
+  letter-spacing:.08em; font-weight:500; display:block; margin:18px 0 8px;
+}
+
+/* buttons */
+.btn{
+  font-family:inherit; font-size:var(--t-head); cursor:pointer;
+  border-radius:5px; padding:0 14px; height:30px; display:inline-flex;
+  align-items:center; gap:6px; border:1px solid transparent; background:none;
+}
+.btn-ghost{color:var(--tx); border:1px solid var(--bdr); background:var(--sf);}
+.btn-ghost:hover{background:var(--bg);}
+.btn-ghost.mu{color:var(--mu);}
+.btn-ghost.disabled{color:var(--mu); cursor:default; opacity:.7;}
+.btn-blue{background:var(--ac); color:#fff; border:1px solid var(--ac); font-weight:500;}
+.btn-dark{background:var(--hd); color:#fff; border:1px solid var(--hd); font-weight:500;}
+.btn-link{background:none; border:none; color:var(--mu); font-size:var(--t-label);
+  cursor:pointer; font-family:inherit; padding:0;}
+
+/* dropdown / inputs */
+.dropdown{
+  width:100%; height:36px; border:1px solid var(--bdr); border-radius:5px;
+  background:var(--sf); display:flex; align-items:center; padding:0 12px;
+  font-size:var(--t-body); cursor:pointer; gap:8px;
+}
+.dropdown .ph{color:var(--mu);}
+.dropdown .val{color:var(--tx); flex:1;}
+.dropdown .chev{color:var(--mu); margin-left:auto;}
+.dropdown .clr{color:var(--mu); cursor:pointer; padding:0 2px;}
+.input{
+  width:100%; height:32px; border:1px solid var(--bdr); border-radius:5px;
+  background:var(--sf); padding:0 12px; font-family:inherit;
+  font-size:var(--t-body); color:var(--tx);
+}
+.input::placeholder{color:var(--mu);}
+
+/* dashed empty box */
+.dashed{
+  border:1px dashed var(--bdr); border-radius:6px; height:80px;
+  display:flex; align-items:center; justify-content:center;
+  color:var(--mu); font-size:var(--t-body);
+}
+
+/* related tree box */
+.treebox{
+  border:1px solid var(--bdr); border-radius:6px; background:var(--bg);
+  padding:14px 16px;
+}
+.tree-line{display:flex; align-items:center; gap:8px; font-size:var(--t-body);
+  color:var(--tx); height:26px;}
+.tree-line .branch{color:var(--mu);}
+.chip{
+  background:var(--fl); color:var(--tx); border-radius:5px;
+  font-size:var(--t-label); padding:2px 6px; letter-spacing:.04em;
+}
+.tree-actions{display:flex; gap:6px; margin-top:12px;}
+
+/* autosave note */
+.autosave{font-size:var(--t-body); color:var(--mu); margin-top:32px;}
+
+/* preview button placement */
+.prev-btn{white-space:nowrap;}
+
+/* ---------- Hint bar ---------- */
+.hintbar{
+  height:28px; min-height:28px; display:flex; align-items:center;
+  padding:0 32px; background:var(--sf); border-top:1px solid var(--bdr);
+  font-size:var(--t-label); color:var(--mu);
+}
+
+/* ---------- Modal (S2M) ---------- */
+.overlay{
+  position:absolute; inset:0; background:rgba(26,26,26,.30);
+  display:flex; align-items:center; justify-content:center; z-index:20;
+}
+.modal{
+  width:680px; background:var(--sf); border:1px solid var(--bdr);
+  border-radius:8px; overflow:hidden; display:flex; flex-direction:column;
+  max-height:80%;
+}
+.modal-body{display:flex; flex:1; min-height:360px;}
+.modal-left{width:280px; border-right:1px solid var(--bdr); padding:14px;}
+.modal-right{flex:1; padding:14px; display:flex; flex-direction:column;}
+.mrow{
+  height:40px; display:flex; align-items:center; gap:8px; padding:0 8px;
+  font-size:var(--t-body); color:var(--tx); border-radius:4px; position:relative;
+}
+.mrow .ic{color:var(--mu);}
+.mrow .nm{color:var(--tx);}
+.mrow .addlink{color:var(--mu); font-size:var(--t-label); margin-left:auto;}
+.mrow .x{color:var(--mu); cursor:pointer; padding-left:6px;}
+.mrow.selected{background:var(--sel); border-left:2px solid var(--hd);}
+.mrow.indent{padding-left:22px;}
+.mrow.indent2{padding-left:36px;}
+.right-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;}
+.linkrow{
+  height:52px; display:flex; align-items:center; gap:10px;
+  border-bottom:1px solid var(--bdr);
+}
+.linkrow .ic{color:var(--mu); font-size:14px;}
+.linkrow .txt{display:flex; flex-direction:column;}
+.linkrow .txt .nm{font-size:var(--t-head); color:var(--hd); font-weight:500;}
+.linkrow .txt .ds{font-size:var(--t-label); color:var(--mu);}
+.linkrow .card{margin-left:auto;}
+.modal-footer{
+  height:48px; min-height:48px; border-top:1px solid var(--bdr);
+  display:flex; align-items:center; justify-content:flex-end; gap:8px; padding:0 14px;
+}
+
+/* ---------- Drawer (S3) ---------- */
+.drawer{
+  position:absolute; right:0; top:0; height:100%; width:360px; z-index:15;
+  background:var(--sf); border-left:1px solid var(--bdr);
+  display:flex; flex-direction:column;
+}
+.drawer-head{
+  height:48px; min-height:48px; display:flex; align-items:center;
+  justify-content:space-between; padding:0 16px; border-bottom:1px solid var(--bdr);
+}
+.drawer-head .ttl{font-size:var(--t-head); color:var(--hd); font-weight:600;}
+.drawer-head .x{cursor:pointer; color:var(--mu); font-size:16px;}
+.drawer-body{padding:16px; overflow:auto;}
+.schema-table{width:100%; border-collapse:collapse;}
+.schema-table th{
+  text-align:left; font-size:var(--t-label); color:var(--mu);
+  text-transform:uppercase; letter-spacing:.06em; font-weight:500;
+  padding:6px 0; border-bottom:1px solid var(--bdr);
+}
+.schema-table td{padding:6px 0; font-size:var(--t-body);}
+.schema-table td.col{color:var(--tx);}
+.schema-table td.typ{color:var(--mu); text-align:right;}
+.pager{font-size:var(--t-label); color:var(--mu); border-top:1px solid var(--bdr);
+  padding-top:8px; margin-top:4px; display:flex; gap:12px;}
+.divider{border-top:1px solid var(--bdr); margin:12px 0;}
+.chiprow{display:flex; flex-wrap:wrap; gap:6px; margin-top:4px;}
+.chip-sq{background:var(--fl); color:var(--tx); border-radius:4px;
+  padding:3px 8px; font-size:var(--t-label);}
+
+/* ---------- Fields (S4) ---------- */
+.pills{display:flex; gap:8px; margin:14px 0;}
+.pill{
+  border-radius:20px; padding:5px 14px; font-size:var(--t-body);
+  border:1px solid var(--bdr); background:var(--sf); color:var(--tx);
+  cursor:pointer; font-family:inherit;
+}
+.pill.active{background:var(--hd); color:var(--sf); border-color:var(--hd);}
+.subtabs{display:flex; gap:18px; margin:16px 0 4px; border-bottom:1px solid var(--bdr);}
+.subtab{
+  font-size:var(--t-head); color:var(--mu); padding:0 0 8px;
+  border-bottom:2px solid transparent; cursor:pointer; background:none;
+  border-top:none; border-left:none; border-right:none; font-family:inherit;
+}
+.subtab.active{color:var(--hd); font-weight:500; border-bottom:2px solid var(--hd);}
+.acc-group{border-bottom:1px solid var(--bdr);}
+.acc-head{
+  height:40px; display:flex; align-items:center; gap:8px; cursor:pointer;
+}
+.acc-head .chev{color:var(--mu); transition:transform .15s; display:inline-block;}
+.acc-group.open .acc-head .chev{transform:rotate(90deg);}
+.acc-head .nm{font-size:var(--t-head); color:var(--hd); font-weight:500;}
+.acc-head .cnt{margin-left:auto; font-size:var(--t-label); color:var(--mu);}
+.acc-body{display:none; padding:4px 0 12px;}
+.acc-group.open .acc-body{display:block;}
+.step-sub{font-size:var(--t-label); color:var(--mu); text-transform:uppercase;
+  letter-spacing:.06em; margin:10px 0 4px; font-weight:500;}
+.field-row{
+  height:36px; display:flex; align-items:center; gap:10px; padding:0 8px;
+  border-radius:4px;
+}
+.field-row.checked{background:var(--sel);}
+.cbox{
+  width:14px; height:14px; border-radius:3px; display:inline-flex;
+  align-items:center; justify-content:center; font-size:10px; color:#fff;
+}
+.cbox.on{background:var(--hd);}
+.cbox.off{border:1px solid var(--bdr); background:var(--sf);}
+.field-row .fnm{font-size:var(--t-body); color:var(--tx);}
+.field-row.checked .fnm{color:var(--hd); font-weight:500;}
+.alias-input{
+  margin-left:auto; width:120px; height:24px; border:1px solid var(--bdr);
+  border-radius:4px; padding:0 8px; font-family:inherit; font-size:var(--t-label);
+  color:var(--tx);
+}
+.alias-input::placeholder{color:var(--mu);}
+.calc-sec{margin-top:24px;}
+
+/* ---------- Filters (S5) ---------- */
+.rule-row{display:flex; align-items:center; gap:8px; height:40px; margin-bottom:8px;}
+.sel{
+  height:32px; border:1px solid var(--bdr); border-radius:5px; background:var(--sf);
+  display:flex; align-items:center; padding:0 10px; font-size:var(--t-body);
+  color:var(--tx); cursor:pointer; gap:6px;
+}
+.sel .chev{margin-left:auto; color:var(--mu);}
+.sel.ph-dark{border-color:var(--hd);}
+.sel .ph{color:var(--mu);}
+.sel.f{width:180px;} .sel.op{width:90px;} .sel.v{flex:1;}
+.trash{color:var(--mu); cursor:pointer; padding:0 4px; background:none; border:none; font-size:13px;}
+.rule-actions{display:flex; gap:8px; margin-top:4px;}
+.rls-box{border-left:3px solid var(--hd); padding-left:16px;}
+
+/* ---------- Access (S6) ---------- */
+.summary-card{
+  background:var(--bg); border:1px solid var(--bdr); border-radius:6px;
+  padding:12px 16px; margin-bottom:16px; display:flex;
+}
+.stat{flex:1; padding:0 16px; border-right:1px solid var(--bdr);}
+.stat:first-child{padding-left:0;}
+.stat:last-child{border-right:none;}
+.stat .l{font-size:var(--t-label); color:var(--mu); text-transform:uppercase;
+  letter-spacing:.06em; font-weight:500;}
+.stat .v{font-size:var(--t-head); color:var(--hd); font-weight:600; margin-top:5px;}
+.search-row{display:flex; gap:8px; align-items:center; margin:6px 0 4px;}
+.access-row{
+  height:48px; display:flex; align-items:center; gap:12px;
+  border-bottom:1px solid var(--bdr);
+}
+.avatar{
+  width:32px; height:32px; min-width:32px; border-radius:50%; background:var(--fl);
+  color:var(--tx); display:flex; align-items:center; justify-content:center;
+  font-size:var(--t-label); font-weight:500;
+}
+.access-row .meta{display:flex; flex-direction:column;}
+.access-row .meta .nm{font-size:var(--t-head); color:var(--hd); font-weight:500;}
+.access-row .meta .sub{font-size:var(--t-label); color:var(--mu);}
+.access-row .role{margin-left:auto; font-size:var(--t-body); color:var(--tx);
+  display:flex; align-items:center; gap:10px;}
+.role-sel{border:1px solid var(--bdr); border-radius:5px; height:26px; padding:0 8px;
+  display:flex; align-items:center; gap:6px; font-size:var(--t-body); cursor:pointer;}
+.role-sel .chev{color:var(--mu);}
+.lock{color:var(--mu);}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ Top bar ============ -->
+  <div class="topbar">
+    <div class="crumb">Datasets&nbsp; / &nbsp;<b>EM Main Dataset</b></div>
+    <div class="topbar-actions">
+      <button class="btn btn-ghost">Cancel</button>
+      <button class="btn btn-blue">Save Dataset</button>
+    </div>
+  </div>
+
+  <!-- ============ Section tabs ============ -->
+  <div class="tabs" id="tabs">
+    <button class="tab" data-tab="source"><span class="dot" style="display:none"></span><span>Source</span></button>
+    <button class="tab" data-tab="fields"><span class="dot" style="display:none"></span><span>Fields</span></button>
+    <button class="tab" data-tab="filters"><span class="dot" style="display:none"></span><span>Filters</span></button>
+    <button class="tab" data-tab="access"><span class="dot" style="display:none"></span><span>Access</span></button>
+  </div>
+
+  <!-- ============ Content ============ -->
+  <div class="content-wrap">
+    <div class="content">
+
+      <!-- ===== S1 — Source (empty) ===== -->
+      <section class="screen" id="S1">
+        <div class="chead">
+          <div>
+            <div class="stitle">Source</div>
+            <div class="desc">Choose the primary workflow or record type this dataset draws from, then link related data sources.</div>
+          </div>
+          <button class="btn btn-ghost disabled prev-btn">Preview schema</button>
+        </div>
+
+        <span class="label">Primary source</span>
+        <div class="dropdown" data-nav="S2">
+          <span class="ph">Select a workflow or record type…</span>
+          <span class="chev">▾</span>
+        </div>
+
+        <span class="label">Related data sources</span>
+        <div class="dashed">Select a primary source first</div>
+
+        <div class="autosave">Changes are saved automatically</div>
+      </section>
+
+      <!-- ===== S2 — Source (populated) ===== -->
+      <section class="screen" id="S2">
+        <div class="chead">
+          <div>
+            <div class="stitle">Source</div>
+            <div class="desc">Choose the primary workflow or record type this dataset draws from, then link related data sources.</div>
+          </div>
+          <button class="btn btn-ghost prev-btn" data-nav="S3">Preview schema · 11 columns</button>
+        </div>
+
+        <span class="label">Primary source</span>
+        <div class="dropdown">
+          <span class="val">Initiate Engagement</span>
+          <span class="clr" data-nav="S1" title="Clear">×</span>
+          <span class="chev">▾</span>
+        </div>
+
+        <span class="label">Related data sources</span>
+        <div class="treebox">
+          <div class="tree-line">
+            <span>Initiate Engagement</span>
+            <span class="chip">PRIMARY</span>
+          </div>
+          <div class="tree-line"><span class="branch">└</span><span>Engagement</span></div>
+          <div class="tree-line"><span class="branch">&nbsp;&nbsp;└</span><span>Subsidiary</span></div>
+        </div>
+        <div class="tree-actions">
+          <button class="btn btn-ghost mu" data-nav="S2M">Edit tree</button>
+          <button class="btn btn-ghost mu">Clear</button>
+        </div>
+
+        <div class="autosave">Changes are saved automatically</div>
+      </section>
+
+      <!-- ===== S2M — Source + Data Linkage Tree modal ===== -->
+      <section class="screen" id="S2M">
+        <!-- dimmed base (mirror of S2) -->
+        <div class="chead">
+          <div>
+            <div class="stitle">Source</div>
+            <div class="desc">Choose the primary workflow or record type this dataset draws from, then link related data sources.</div>
+          </div>
+          <button class="btn btn-ghost prev-btn">Preview schema · 11 columns</button>
+        </div>
+        <span class="label">Primary source</span>
+        <div class="dropdown">
+          <span class="val">Initiate Engagement</span>
+          <span class="chev">▾</span>
+        </div>
+        <span class="label">Related data sources</span>
+        <div class="treebox">
+          <div class="tree-line"><span>Initiate Engagement</span><span class="chip">PRIMARY</span></div>
+          <div class="tree-line"><span class="branch">└</span><span>Engagement</span></div>
+          <div class="tree-line"><span class="branch">&nbsp;&nbsp;└</span><span>Subsidiary</span></div>
+        </div>
+
+        <!-- overlay + modal -->
+        <div class="overlay">
+          <div class="modal">
+            <div class="modal-body">
+              <!-- left column -->
+              <div class="modal-left">
+                <span class="label" style="margin-top:0">Current join tree</span>
+                <div class="mrow">
+                  <span class="ic">⊞</span><span class="nm">Initiate Engagement</span>
+                  <span class="chip" style="margin-left:auto">PRIMARY</span>
+                </div>
+                <div class="mrow indent selected">
+                  <span class="ic">⊞</span><span class="nm">Engagement</span>
+                  <span class="addlink">+ Add link</span>
+                  <span class="x" data-nav="S2">×</span>
+                </div>
+                <div class="mrow indent2">
+                  <span class="ic">⊞</span><span class="nm">Subsidiary</span>
+                  <span class="addlink">+ Add link</span>
+                  <span class="x" data-nav="S2">×</span>
+                </div>
+              </div>
+              <!-- right column -->
+              <div class="modal-right">
+                <div class="right-head">
+                  <span class="label" style="margin:0">Add a link from&nbsp; Engagement</span>
+                  <span class="btn-link" data-nav="S2" style="cursor:pointer">Close ×</span>
+                </div>
+                <div class="linkrow">
+                  <span class="ic">⊞</span>
+                  <span class="txt"><span class="nm">Contracts</span><span class="ds">Agreements linked to this engagement</span></span>
+                  <span class="chip card">N:N</span>
+                </div>
+                <div class="linkrow">
+                  <span class="ic">⊞</span>
+                  <span class="txt"><span class="nm">Risk Assessments</span><span class="ds">Latest assessment per engagement</span></span>
+                  <span class="chip card">1:1</span>
+                </div>
+                <div class="linkrow">
+                  <span class="ic">⊞</span>
+                  <span class="txt"><span class="nm">Documents</span><span class="ds">Uploaded supporting files</span></span>
+                  <span class="chip card">N:N</span>
+                </div>
+                <div class="linkrow">
+                  <span class="ic">⊞</span>
+                  <span class="txt"><span class="nm">Approvals</span><span class="ds">Sign-off steps and approvers</span></span>
+                  <span class="chip card">1:N</span>
+                </div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button class="btn btn-ghost" data-nav="S2">Cancel</button>
+              <button class="btn btn-dark" data-nav="S2">Apply Tree</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== S3 — Source + schema drawer ===== -->
+      <section class="screen" id="S3">
+        <!-- base (mirror of S2, full width) -->
+        <div class="chead">
+          <div>
+            <div class="stitle">Source</div>
+            <div class="desc">Choose the primary workflow or record type this dataset draws from, then link related data sources.</div>
+          </div>
+          <button class="btn btn-ghost prev-btn">Preview schema · 11 columns</button>
+        </div>
+        <span class="label">Primary source</span>
+        <div class="dropdown">
+          <span class="val">Initiate Engagement</span>
+          <span class="chev">▾</span>
+        </div>
+        <span class="label">Related data sources</span>
+        <div class="treebox">
+          <div class="tree-line"><span>Initiate Engagement</span><span class="chip">PRIMARY</span></div>
+          <div class="tree-line"><span class="branch">└</span><span>Engagement</span></div>
+          <div class="tree-line"><span class="branch">&nbsp;&nbsp;└</span><span>Subsidiary</span></div>
+        </div>
+        <div class="tree-actions">
+          <button class="btn btn-ghost mu" data-nav="S2M">Edit tree</button>
+          <button class="btn btn-ghost mu">Clear</button>
+        </div>
+
+        <!-- drawer -->
+        <div class="drawer">
+          <div class="drawer-head">
+            <span class="ttl">Schema Preview</span>
+            <span class="x" data-nav="S2">×</span>
+          </div>
+          <div class="drawer-body">
+            <table class="schema-table">
+              <thead>
+                <tr><th>Column (Alias)</th><th style="text-align:right">Type</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="col">Engagement ID</td><td class="typ">ID</td></tr>
+                <tr><td class="col">Company Name</td><td class="typ">Text</td></tr>
+                <tr><td class="col">Status</td><td class="typ">Enum</td></tr>
+                <tr><td class="col">Region</td><td class="typ">Text</td></tr>
+                <tr><td class="col">Owner</td><td class="typ">User</td></tr>
+                <tr><td class="col">Created Date</td><td class="typ">Date</td></tr>
+                <tr><td class="col">Risk Score</td><td class="typ">Number</td></tr>
+                <tr><td class="col">Contract Value</td><td class="typ">Currency</td></tr>
+              </tbody>
+            </table>
+            <div class="pager"><span>Showing 1–10 of 11</span><span>Prev</span><span>Next</span></div>
+            <div class="divider"></div>
+            <span class="label" style="margin-top:0">Row-level security</span>
+            <div class="chiprow">
+              <span class="chip-sq">WHERE region = user.region</span>
+              <span class="chip-sq">AND owner = user.id</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== S4 — Fields ===== -->
+      <section class="screen" id="S4">
+        <div class="chead">
+          <div>
+            <div class="stitle">Fields</div>
+            <div class="desc">Select the columns to include from each source. Rename with aliases as needed.</div>
+          </div>
+          <button class="btn btn-ghost prev-btn">Preview schema · 24 columns</button>
+        </div>
+
+        <div class="pills">
+          <button class="pill active">Initiate Engagement (4)</button>
+          <button class="pill">Engagement (4)</button>
+          <button class="pill">Subsidiary (3)</button>
+        </div>
+
+        <input class="input" placeholder="Search fields…">
+
+        <div class="subtabs">
+          <button class="subtab active">Data Fields</button>
+          <button class="subtab">System Fields</button>
+        </div>
+
+        <!-- Onboarding group (expanded) -->
+        <div class="acc-group open">
+          <div class="acc-head" onclick="toggleAcc(this)">
+            <span class="chev">›</span><span class="nm">Onboarding</span><span class="cnt">2 / 14</span>
+          </div>
+          <div class="acc-body">
+            <div class="step-sub">Step 1 · Company Details</div>
+            <div class="field-row checked">
+              <span class="cbox on">✓</span><span class="fnm">Company Name</span>
+              <input class="alias-input" placeholder="alias">
+            </div>
+            <div class="field-row">
+              <span class="cbox off"></span><span class="fnm">Registration No</span>
+            </div>
+            <div class="field-row checked">
+              <span class="cbox on">✓</span><span class="fnm">Country</span>
+              <input class="alias-input" placeholder="alias">
+            </div>
+            <div class="field-row">
+              <span class="cbox off"></span><span class="fnm">Incorporation Date</span>
+            </div>
+            <div class="step-sub">Step 2 · Contacts</div>
+            <div class="field-row">
+              <span class="cbox off"></span><span class="fnm">Primary Contact</span>
+            </div>
+            <div class="field-row">
+              <span class="cbox off"></span><span class="fnm">Contact Email</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Diligence (collapsed) -->
+        <div class="acc-group">
+          <div class="acc-head" onclick="toggleAcc(this)">
+            <span class="chev">›</span><span class="nm">Diligence</span><span class="cnt">0 / 22</span>
+          </div>
+          <div class="acc-body"></div>
+        </div>
+
+        <!-- Approval (collapsed) -->
+        <div class="acc-group">
+          <div class="acc-head" onclick="toggleAcc(this)">
+            <span class="chev">›</span><span class="nm">Approval</span><span class="cnt">1 / 9</span>
+          </div>
+          <div class="acc-body"></div>
+        </div>
+
+        <div class="calc-sec">
+          <span class="label">Calculated columns</span>
+          <button class="btn btn-ghost mu">+ Add calculated column</button>
+          <div style="font-style:italic; color:var(--mu); margin-top:10px;">No calculated columns yet</div>
+        </div>
+
+        <div class="autosave">Changes are saved automatically</div>
+      </section>
+
+      <!-- ===== S5 — Filters ===== -->
+      <section class="screen" id="S5">
+        <div class="chead">
+          <div>
+            <div class="stitle">Filters</div>
+            <div class="desc">Constrain which rows appear in this dataset.</div>
+          </div>
+        </div>
+
+        <!-- Section A -->
+        <span class="label" style="margin-top:0">Baseline filters</span>
+        <div class="desc" style="margin-bottom:14px;">Always applied. Report authors cannot override.</div>
+
+        <div class="rule-row">
+          <div class="sel f"><span>Status</span><span class="chev">▾</span></div>
+          <div class="sel op"><span>is</span><span class="chev">▾</span></div>
+          <div class="sel v"><span>Active</span><span class="chev">▾</span></div>
+          <button class="trash">🗑</button>
+        </div>
+        <div class="rule-row">
+          <div class="sel f ph-dark"><span class="ph">Select a field</span><span class="chev">▾</span></div>
+          <div class="sel op"><span class="ph">—</span><span class="chev">▾</span></div>
+          <div class="sel v"><span class="ph">—</span><span class="chev">▾</span></div>
+          <button class="trash">🗑</button>
+        </div>
+        <div class="rule-actions">
+          <button class="btn btn-ghost mu">+ Append Query</button>
+          <button class="btn btn-ghost mu">+ Append Group Query</button>
+        </div>
+
+        <div class="divider" style="margin:24px 0;"></div>
+
+        <!-- Section B -->
+        <div class="rls-box">
+          <span class="label" style="margin-top:0">Row-level security</span>
+          <div class="desc">Applied per viewer. Each user sees only matching rows.</div>
+          <button class="btn-link" style="margin:6px 0 14px;">How does attribute matching work? ▸</button>
+
+          <div class="rule-row">
+            <div class="sel f"><span>owner</span><span class="chev">▾</span></div>
+            <div class="sel op"><span>is</span><span class="chev">▾</span></div>
+            <div class="sel v"><span>user.id</span><span class="chev">▾</span></div>
+            <button class="trash">🗑</button>
+          </div>
+          <div class="rule-row">
+            <div class="sel f ph-dark"><span class="ph">Select a field</span><span class="chev">▾</span></div>
+            <div class="sel op"><span class="ph">—</span><span class="chev">▾</span></div>
+            <div class="sel v"><span class="ph">—</span><span class="chev">▾</span></div>
+            <button class="trash">🗑</button>
+          </div>
+          <div class="rule-actions">
+            <button class="btn btn-ghost mu">+ Append Query</button>
+          </div>
+        </div>
+
+        <div class="autosave">Changes are saved automatically</div>
+      </section>
+
+      <!-- ===== S6 — Access ===== -->
+      <section class="screen" id="S6">
+        <div class="chead">
+          <div>
+            <div class="stitle">Access</div>
+            <div class="desc">Control who can view and edit this dataset.</div>
+          </div>
+          <button class="btn btn-ghost prev-btn" onclick="toggleSummary()">Dataset Summary ▾</button>
+        </div>
+
+        <div class="summary-card" id="summaryCard">
+          <div class="stat"><div class="l">Dataset Name</div><div class="v">EM Main Dataset</div></div>
+          <div class="stat"><div class="l">Primary Source</div><div class="v">Initiate Engagement</div></div>
+          <div class="stat"><div class="l">Fields Selected</div><div class="v">24</div></div>
+          <div class="stat"><div class="l">Active Filters</div><div class="v">3</div></div>
+          <div class="stat"><div class="l">Shared With</div><div class="v">5 people &amp; groups</div></div>
+        </div>
+
+        <div class="search-row">
+          <input class="input" placeholder="Search users and groups…">
+          <div class="role-sel" style="height:32px;"><span>All</span><span class="chev">▾</span></div>
+        </div>
+
+        <span class="label">Shared with</span>
+        <div class="access-row">
+          <div class="avatar">CC</div>
+          <div class="meta"><span class="nm">Chris Calviño</span><span class="sub">chris.calvino@getcerta.com</span></div>
+          <div class="role">Owner <span class="lock">🔒</span></div>
+        </div>
+        <div class="access-row">
+          <div class="avatar">PA</div>
+          <div class="meta"><span class="nm">Priya Anand</span><span class="sub">priya.anand@getcerta.com</span></div>
+          <div class="role"><div class="role-sel"><span>Full access</span><span class="chev">▾</span></div><button class="trash">🗑</button></div>
+        </div>
+        <div class="access-row">
+          <div class="avatar">▦</div>
+          <div class="meta"><span class="nm">Data Platform</span><span class="sub">12 members</span></div>
+          <div class="role"><div class="role-sel"><span>Editor</span><span class="chev">▾</span></div><button class="trash">🗑</button></div>
+        </div>
+        <div class="access-row">
+          <div class="avatar">▦</div>
+          <div class="meta"><span class="nm">Risk Analysts</span><span class="sub">8 members</span></div>
+          <div class="role"><div class="role-sel"><span>Viewer</span><span class="chev">▾</span></div><button class="trash">🗑</button></div>
+        </div>
+        <div class="access-row">
+          <div class="avatar">TL</div>
+          <div class="meta"><span class="nm">Tom Lee</span><span class="sub">tom.lee@getcerta.com</span></div>
+          <div class="role"><div class="role-sel"><span>Viewer</span><span class="chev">▾</span></div><button class="trash">🗑</button></div>
+        </div>
+
+        <span class="label">General access</span>
+        <div class="access-row">
+          <div class="avatar">🌐</div>
+          <div class="meta"><span class="nm">Everyone in organization</span><span class="sub">Anyone signed in to Certa</span></div>
+          <div class="role"><div class="role-sel"><span>No access</span><span class="chev">▾</span></div></div>
+        </div>
+
+        <div class="autosave">Changes are saved automatically</div>
+      </section>
+
+    </div><!-- /content -->
+  </div><!-- /content-wrap -->
+
+  <!-- ============ Hint bar ============ -->
+  <div class="hintbar" id="hintbar"></div>
+
+</div>
+
+<script>
+// ---- Tab state config per screen ----
+// states: active | completed | inactive | disabled
+const SCREENS = {
+  S1:  {tabs:{source:'active',   fields:'disabled', filters:'disabled', access:'disabled'},
+        hint:"No stepper, no bottom bar. Tabs are the nav. Auto-save removes Back/Continue gates."},
+  S2:  {tabs:{source:'active',   fields:'inactive', filters:'inactive', access:'inactive'},
+        hint:"Preview schema is on-demand — count gives context without forcing the panel open."},
+  S2M: {tabs:{source:'active',   fields:'inactive', filters:'inactive', access:'inactive'},
+        hint:"Right column holds its width in both states — fixes the collapse bug."},
+  S3:  {tabs:{source:'active',   fields:'inactive', filters:'inactive', access:'inactive'},
+        hint:"Drawer overlays content instead of compressing it. Full width restored on close."},
+  S4:  {tabs:{source:'completed',fields:'active',   filters:'inactive', access:'inactive'},
+        hint:"Per-source tabs replace the 595-field flat scroll."},
+  S5:  {tabs:{source:'completed',fields:'completed',filters:'active',   access:'inactive'},
+        hint:"Two sections, full width. Incomplete rules flagged inline."},
+  S6:  {tabs:{source:'completed',fields:'completed',filters:'completed',access:'active'},
+        hint:"Save is always visible. Dataset Summary confirms config before saving."}
+};
+// where each tab navigates (once content exists)
+const TAB_TARGET = {source:'S2', fields:'S4', filters:'S5', access:'S6'};
+
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  applyTabs(id);
+  document.getElementById('hintbar').textContent = SCREENS[id].hint;
+  document.querySelector('.content').scrollTop = 0;
+}
+
+function applyTabs(id){
+  const cfg = SCREENS[id].tabs;
+  document.querySelectorAll('#tabs .tab').forEach(tab=>{
+    const key = tab.dataset.tab;
+    const state = cfg[key];
+    tab.className = 'tab ' + state;
+    tab.querySelector('.dot').style.display = (state==='completed') ? 'inline-block' : 'none';
+    // navigation target
+    tab.onclick = null;
+    if(state !== 'disabled'){
+      // From S1, Source tab self-targets; otherwise use map
+      const target = (id==='S1' && key==='source') ? 'S1' : TAB_TARGET[key];
+      tab.onclick = ()=>show(target);
+    }
+  });
+}
+
+function toggleAcc(head){ head.parentElement.classList.toggle('open'); }
+
+function toggleSummary(){
+  const c = document.getElementById('summaryCard');
+  c.style.display = (c.style.display==='none') ? 'flex' : 'none';
+}
+
+// data-nav click wiring
+document.addEventListener('click', e=>{
+  const el = e.target.closest('[data-nav]');
+  if(el){ e.stopPropagation(); show(el.dataset.nav); }
+});
+
+// init
+show('S1');
+</script>
+</body>
+</html>
